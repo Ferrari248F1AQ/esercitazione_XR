@@ -135,5 +135,14 @@
       "durata_s": 1.0,
       "legge": "cicloidale"
     }
-  ]
+  ],
+  "prova": {
+    "stato": "serrato",
+    "misura": {
+      "parte": "Tampone:1",
+      "quota_mm": 11,
+      "descrizione": "il tampone"
+    },
+    "nota": "Tampone:1"
+  }
 }

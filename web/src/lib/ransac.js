@@ -1,4 +1,4 @@
-// RANSAC per trovare un piano in una nuvola di punti (slide 21). Modulo fornito, senza three.js né DOM.
+// RANSAC per trovare un piano in una nuvola di punti (slide «Il metodo RANSAC»). Modulo fornito, senza three.js né DOM.
 // Punti: array di [x, y, z] (in qualunque unità, purché coerente con tol).
 import { sub, cross, dot, norm, scale, add, normalize, solveLinear } from './linalg.js';
 

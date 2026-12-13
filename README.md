@@ -78,13 +78,13 @@ WebXR richiede HTTPS oppure `localhost`. Ci sono due strade.
 
 Prima di entrare scrivete il nome del gruppo nel campo **Gruppo** in alto (oppure aprite `…/web/?gruppo=G3`). In alto a destra, «Moduli 1 ✓ 2 ✓ 3 ✓ 4 ✓» dice quali moduli funzionano: con un ✗ la prova nel visore si ferma al passo che ne ha bisogno.
 
-**START AR** apre la realtà mista con il passthrough. La prova è guidata in quattro passi (slide 44); il pannello accanto al morsetto dice cosa fare:
+**START AR** apre la realtà mista con il passthrough. La prova è guidata in quattro passi (slide «La prova finale nel visore»); il pannello accanto al morsetto dice cosa fare:
 1. puntate il tavolo: quando compare il cerchio verde, grilletto;
 2. avvicinate il controller alla leva finché si illumina, tenete premuto il tasto laterale (o il grilletto), apritela e richiudetela: alla chiusura il controller vibra;
 3. misura: grilletto sul cerchio 1 (sotto il tampone), poi sul cerchio 2 (sul banco);
 4. nota: grilletto sulla parte che lampeggia, poi scegliete una frase sul pannello.
 
-Ogni passo completato viene salvato **sul PC** in `consegna/prova_<gruppo>_<ora>.json` (tempi, misura, scarto, note): è il file da consegnare. Funziona con `serve.py` e il cavo USB. **A/X tenuto premuto** azzera la prova; ogni nuovo ingresso in AR riparte comunque dal passo 1. Lo **stick premuto** riporta il morsetto davanti a voi. La parte su cui lasciare la nota si cambia con `?nota=Leva:1`.
+Ogni passo completato viene salvato **sul PC** in `consegna/prova_<gruppo>_<ora>.json` (tempi, misura, scarto, note): è il file da consegnare. Funziona con `serve.py` e il cavo USB. **A/X tenuto premuto** azzera la prova; ogni nuovo ingresso in AR riparte comunque dal passo 1. Lo **stick premuto** riporta il morsetto davanti a voi. Che cosa si chiude, che cosa si misura e dove va la nota si scelgono nella sezione `prova` del descrittore (vedi *Sul vostro progetto d'anno*); i parametri `?stato=…&misura=…&quota=…&nota=…` la sostituiscono.
 
 ## Nel visore: domande frequenti
 
@@ -99,6 +99,36 @@ Sul polso sinistro c'è sempre la scheda dei comandi: basta girarlo.
 | La misura non parte. | Il punto vale solo sul cerchio indicato: quando il cursore diventa verde, premete il grilletto. |
 | Dove finiscono i risultati? | Sul PC collegato, in `consegna/prova_<gruppo>_<ora>.json`. |
 | Come esco? | Tasto Meta (il logo) sul controller destro, poi *Esci*. |
+
+## Sul vostro progetto d'anno
+
+L'applicazione è la stessa del morsetto: cambiano lo STEP e il descrittore.
+
+**Il modello in CATIA.**
+- Un assieme (Product) con una parte per pezzo e nomi univoci: l'editor assegna le parti ai membri per nome dell'occorrenza.
+- Coppie con facce cilindriche vere, foro e perno coassiali nei due membri: gli assi si leggono dalla B-rep, una linea di costruzione non basta. Per un prismatico serve un cilindro lungo la guida.
+- L'assieme salvato in una configurazione nota (per esempio chiuso): la posizione dello STEP è lo zero di tutte le coppie.
+- STEP AP214 o AP242, in mm.
+- Si descrivono coppie rotoidali e prismatiche, un membro fisso, al più una coppia azionata, un grado di libertà. Ingranaggi, camme, viti, cinghie e contatti no: scegliete il sottomeccanismo descrivibile, il resto va come parte di un membro.
+
+**Il flusso.**
+```bash
+python converter/convert.py progetto.stp data/progetto --up Z     # CATIA: Z in alto
+python serve.py                                                   # poi http://localhost:8000/web/?dati=../data/progetto/
+```
+Nell'editor: membri, coppie, *Verifica* (V1, V2, V4, V5 superate), comportamento (afferrabili, stati, moti); salvate `descriptor.json` in `data/progetto/`. Il modello si appoggia da solo sul banco con il suo punto più basso.
+
+**La prova guidata sul vostro modello.** Aggiungete al descrittore la sezione facoltativa `prova`, scelta dai requisiti del vostro progetto:
+```json
+"prova": { "stato": "serrato",
+           "misura": { "parte": "Tampone:1", "quota_mm": 11, "descrizione": "il tampone" },
+           "nota": "Tampone:1" }
+```
+- `stato`: lo stato del descrittore in cui il meccanismo deve rientrare al passo 2 (con il suo segnale).
+- `misura`: la parte di cui si misura l'altezza sul banco e la quota del disegno con cui confrontarla (scarto ammesso ±5 %).
+- `nota`: la parte su cui lasciare la nota.
+
+Senza la sezione valgono i valori del morsetto.
 
 ## Formati di scambio tra i moduli
 
@@ -115,6 +145,7 @@ Sul polso sinistro c'è sempre la scheda dei comandi: basta girarlo.
 - `interazione.afferrabili`: elenco di `{ parte, presa }`; se la sezione c'è, si afferrano solo queste parti.
 - `stati`: elenco di `{ nome, coppia, intervallo: [min, max], segnale? }`, ad esempio «serrato» oltre il punto morto, con vibrazione.
 - `moti`: elenco di `{ nome, coppia, a, durata_s, legge: "lineare"|"cicloidale" }`: moti automatici che partono dal valore corrente.
+- `prova` (facoltativa): `{ stato, misura: { parte, quota_mm, descrizione }, nota }`, la prova guidata nel visore (vedi sopra).
 - La coordinata della coppia è l'angolo in gradi (o lo spostamento in mm) del membro j rispetto al membro i attorno all'asse, ed è 0 nella posizione dello STEP. `inverti` cambia il verso positivo.
 
 **annotazioni.json** (dal modulo 4):

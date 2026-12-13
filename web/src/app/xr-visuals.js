@@ -93,21 +93,29 @@ export function stick(r, mat) {
   return m;
 }
 
-/** Anteprima della posa: impronta della base sul tavolo e il morsetto in trasparenza, verde.
- *  source: il modello da copiare (la copia condivide le geometrie). footprint: [xmin, xmax, zmin, zmax] in m, nel riferimento del modello. */
+/** Anteprima della posa: impronta del modello sul tavolo e il modello in trasparenza, verde.
+ *  source: il modello da copiare (la copia condivide le geometrie). footprint: [xmin, xmax, zmin, zmax] in m, nel riferimento del modello;
+ *  setFootprint la ricalcola sull'ingombro del modello caricato. */
 export function createPlacePreview(footprint = [-0.062, 0.015, -0.022, 0.022]) {
   const grp = new THREE.Group(); grp.visible = false;
-  const green = 0x2e7d32;
-  const [x0, x1, z0, z1] = footprint, w = x1 - x0, d = z1 - z0, pad = 0.008;
-  const pad2 = new THREE.Mesh(new THREE.PlaneGeometry(w + 2 * pad, d + 2 * pad),
-    new THREE.MeshBasicMaterial({ color: green, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
-  pad2.rotation.x = -Math.PI / 2; pad2.position.set((x0 + x1) / 2, 0.001, (z0 + z1) / 2);
+  const green = 0x2e7d32, pad = 0.008;
   const edgeMat = new THREE.MeshBasicMaterial({ color: green });
-  const corners = [[x0 - pad, z0 - pad], [x1 + pad, z0 - pad], [x1 + pad, z1 + pad], [x0 - pad, z1 + pad]].map(([x, z]) => new THREE.Vector3(x, 0.0015, z));
-  for (let i = 0; i < 4; i++) { const s = stick(0.0012, edgeMat); s.userData.between(corners[i], corners[(i + 1) % 4]); s.renderOrder = 0; grp.add(s); }
-  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.018, 3), edgeMat);   // verso dell'utente: il davanti del morsetto
-  arrow.rotation.x = Math.PI / 2; arrow.position.set((x0 + x1) / 2, 0.002, z1 + pad + 0.016);
-  grp.add(pad2, arrow);
+  const padMat = new THREE.MeshBasicMaterial({ color: green, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+  const marks = new THREE.Group(); grp.add(marks);
+  let pad2 = null;
+  function build([x0, x1, z0, z1]) {                // impronta e freccia, rifatte quando cambia il modello
+    marks.clear();
+    const w = x1 - x0, d = z1 - z0;
+    pad2 = new THREE.Mesh(new THREE.PlaneGeometry(w + 2 * pad, d + 2 * pad), padMat);
+    pad2.rotation.x = -Math.PI / 2; pad2.position.set((x0 + x1) / 2, 0.001, (z0 + z1) / 2);
+    const corners = [[x0 - pad, z0 - pad], [x1 + pad, z0 - pad], [x1 + pad, z1 + pad], [x0 - pad, z1 + pad]].map(([x, z]) => new THREE.Vector3(x, 0.0015, z));
+    for (let i = 0; i < 4; i++) { const s = stick(0.0012, edgeMat); s.userData.between(corners[i], corners[(i + 1) % 4]); s.renderOrder = 0; marks.add(s); }
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.018, 3), edgeMat);   // verso dell'utente: il davanti del modello
+    arrow.rotation.x = Math.PI / 2; arrow.position.set((x0 + x1) / 2, 0.002, z1 + pad + 0.016);
+    marks.add(pad2, arrow);
+  }
+  build(footprint);
+  grp.userData.setFootprint = build;
   let ghost = null;
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x66bb6a, transparent: true, opacity: 0.32, depthWrite: false });
   grp.userData.setModel = (source) => {           // copia del modello com'è ora, con un solo materiale trasparente

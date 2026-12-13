@@ -15,7 +15,17 @@ import { createBeam, createCursor, makeBadge, createPlacePreview, createDimensio
 
 const PARAMS = new URLSearchParams(location.search);
 const DATA = PARAMS.get('dati') || '../data/morsetto/';
-const NOTE_PART = PARAMS.get('nota') || 'Tampone:1';          // parte su cui lasciare la nota nella prova (la indica il docente)
+// Prova guidata nel visore: che cosa si chiude, che cosa si misura, dove si lascia la nota.
+// Si legge dalla sezione facoltativa "prova" del descrittore; i parametri dell'indirizzo la sostituiscono
+// (?stato=serrato&misura=Tampone:1&quota=11&nota=Tampone:1). Senza nulla valgono i valori del morsetto.
+function prova() {
+  const p = app.desc?.prova || {}, m = p.misura || {};
+  const q = Number(PARAMS.get('quota') ?? m.quota_mm ?? 11);
+  return { stato: PARAMS.get('stato') || p.stato || 'serrato',
+    parte: PARAMS.get('misura') || m.parte || 'Tampone:1', quota: Number.isFinite(q) ? q : 11,
+    cosa: m.descrizione || partLabel(PARAMS.get('misura') || m.parte || 'Tampone:1'),
+    nota: PARAMS.get('nota') || p.nota || 'Tampone:1' };
+}
 const NOTE_TEXTS = ['Interferenza o contatto', 'Difficile da afferrare', 'Da modificare nel CAD', 'Va bene così'];
 const $ = (id) => document.getElementById(id);
 const gruppoEl = $('gruppo');
@@ -37,6 +47,8 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 2.2));
 const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(0.6, 2.5, 1.2); scene.add(sun);
 const floor = new THREE.GridHelper(2, 40, 0xd0d0d0, 0xe6e6e6); scene.add(floor);
 const placement = new THREE.Group(); placement.position.set(0, 1.0, -0.45); scene.add(placement); // il modello sul "banco"
+// modelRoot contiene la scena glTF; la alza o la abbassa perché il punto più basso del modello stia sul banco (y = 0)
+const modelRoot = new THREE.Group(); modelRoot.name = 'appoggio'; placement.add(modelRoot);
 camera.position.set(0.12, 1.12, -0.18);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(-0.02, 1.04, -0.45); controls.update();
@@ -149,7 +161,7 @@ function servePlaceRequest(frame) {
 }
 
 // Banco virtuale: il piano su cui appoggia la base (y = 0 nel CAD). Coincide con il banco vero dopo la posa
-// e serve da secondo punto per la misura tampone–banco (11 mm nel CAD).
+// e serve da secondo punto per la misura della prova (morsetto: tampone–banco, 11 mm nel CAD).
 const bench = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.20),
   new THREE.MeshBasicMaterial({ color: 0x2f6db5, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
 bench.rotation.x = -Math.PI / 2; bench.position.set(-0.02, 0, 0); bench.name = 'banco';
@@ -172,8 +184,9 @@ async function load() {
     new GLTFLoader().loadAsync(DATA + 'model.glb')]);
   app.catalog = cat;
   app.meta = { modello: cat.modello, versione: cat.versione, cad_to_scene: cat.cad_to_scene };
-  placement.add(gltf.scene);
+  modelRoot.add(gltf.scene);
   app.root = gltf.scene.getObjectByName('CAD');
+  groundModel();
   gltf.scene.traverse((o) => {
     const name = o.userData.nome;                                    // nome originale dell'occorrenza (extras del glTF)
     if (name) { o.userData.part = name; app.nodes.set(name, o); app.orig.set(name, o.parent); }
@@ -183,6 +196,24 @@ async function load() {
   $('occ').textContent = `${cat.modello.replace(/_/g, ' ')} · versione ${cat.versione} · ${cat.occorrenze.length} occorrenze · ${cat.assi.length} assi`;
   setMsg('Modello caricato.');
 }
+
+// Appoggio: il punto più basso del modello va sul piano del banco (y = 0 di placement), e l'impronta della posa
+// e il banco virtuale si adattano all'ingombro del modello. Per il morsetto lo spostamento è nullo.
+function groundModel() {
+  placement.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(gltf_scene());
+  const inv = placement.matrixWorld.clone().invert(); box.applyMatrix4(inv);
+  if (box.isEmpty()) return;
+  modelRoot.position.y -= box.min.y; box.translate(new THREE.Vector3(0, -box.min.y, 0));
+  app.footprint = [box.min.x, box.max.x, box.min.z, box.max.z];
+  benchMark.userData.setFootprint?.(app.footprint);
+  const m = 0.08, w = box.max.x - box.min.x + 2 * m, d = box.max.z - box.min.z + 2 * m;
+  bench.geometry.dispose(); bench.geometry = new THREE.PlaneGeometry(w, d);
+  bench.position.set((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2);
+  const c = placement.localToWorld(box.getCenter(new THREE.Vector3()));
+  controls.target.copy(c); controls.update();
+}
+const gltf_scene = () => modelRoot.children[0];
 
 async function loadReference() {
   const d = await fetch(DATA + 'descriptor.json').then((r) => r.json());
@@ -262,7 +293,8 @@ const pickables = (tool = app.tool) => (tool === 'measure' ? [app.root, bench] :
 const firstHit = (tool) => ray.intersectObjects(pickables(tool), true).find((h) => h.object.isMesh && h.object !== axisLine);
 function partOf(o) { while (o && !o.userData.part) o = o.parent; return o?.userData.part || null; }
 function memberOf(o) { while (o && o.userData.member === undefined) o = o.parent; return o ? o.userData.member : null; }
-const sceneLocal = (pWorld) => placement.worldToLocal(pWorld.clone()).toArray();   // coordinate della scena glTF
+const sceneLocal = (pWorld) => modelRoot.worldToLocal(pWorld.clone()).toArray();   // coordinate della scena glTF
+const sceneWorld = (p) => modelRoot.localToWorld(new THREE.Vector3(...p));          // e ritorno nella stanza
 
 function pick(hit, tool = app.tool) {
   if (!hit) return;
@@ -278,7 +310,7 @@ function pick(hit, tool = app.tool) {
       setMsg(`Distanza ${num(mm)} mm`);
       app.pending = null;
       if (renderer.xr.isPresenting) {
-        xr.measure = { mm, check: scaleCheck(mm, 11, 1) };
+        xr.measure = { mm, check: scaleCheck(mm, prova().quota, 1) };
         xr.dim = { a: p0, b: p, mm, ok: Math.abs(xr.measure.check.errPct) <= 5 }; mark('misura');
       }
     }
@@ -295,7 +327,7 @@ function addNote(part, point, testo) {
   setMsg(`Annotazione su ${part} in [${a.punto_cad_mm.map((v) => num(v)).join('; ')}] mm (CAD)`);
   return a;
 }
-// Prova della sessione nel visore: si registra il tempo dall'ingresso in XR (slide 44) e si salva sul PC
+// Prova della sessione nel visore: si registra il tempo dall'ingresso in XR (slide «La prova finale nel visore») e si salva sul PC
 function mark(k) { if (!xr.done[k]) { xr.done[k] = (performance.now() - xr.t0) / 1000; saveResults(); } }
 async function saveResults() {
   if (!app.meta || !xr.id) return;
@@ -305,7 +337,7 @@ async function saveResults() {
     modello: app.meta.modello, versione: app.meta.versione, unita: 'mm', riferimento: 'CAD',
     completata: STEPS.every((st) => xr.done[st.k] !== undefined),
     tempi_s: Object.fromEntries(STEPS.map((st) => [st.k, xr.done[st.k] === undefined ? null : Math.round(xr.done[st.k] * 10) / 10])),
-    banco: xr.bench, misura: xr.measure ? { mm: Math.round(xr.measure.mm * 100) / 100, cad_mm: 11, scarto_pct: Math.round(xr.measure.check.errPct * 100) / 100 } : null,
+    banco: xr.bench, misura: xr.measure ? { mm: Math.round(xr.measure.mm * 100) / 100, cad_mm: prova().quota, scarto_pct: Math.round(xr.measure.check.errPct * 100) / 100 } : null,
     fps_minimo: fmin, moduli: moduleStatus,
     annotazioni: app.notes.filter((a) => xrNotes.has(a)) };
   try {
@@ -382,7 +414,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 addEventListener('pointerup', () => { if (app.grab?.source === 'mouse') endGrab(); });
 
-// Controller WebXR: la sessione nel visore è una PROCEDURA GUIDATA a quattro passi (prova finale, slide 44).
+// Controller WebXR: la sessione nel visore è una PROCEDURA GUIDATA a quattro passi (slide «La prova finale nel visore»).
 // Il pannello dice una cosa sola alla volta; il grilletto fa l'azione del passo corrente; la parte da toccare lampeggia.
 //   grilletto (indice)    l'azione del passo: posa sul tavolo, presa della leva, misura, nota
 //   tasto laterale (grip) afferra la leva, in qualunque passo (da vicino entro 6 cm, o lungo il raggio)
@@ -391,7 +423,7 @@ const REACH = 0.06;                                             // m: raggio del
 const STEPS = [
   { k: 'posa', tool: 'place', breve: 'Posa sul tavolo', colore: '#2E7D32', hex: 0x2e7d32, tasto: 'GRILLETTO  (dito indice)' },
   { k: 'serrato', tool: 'grab', breve: 'Chiudi la leva', colore: '#C79100', hex: 0xfcc941, tasto: 'TASTO LATERALE  (dito medio)' },
-  { k: 'misura', tool: 'measure', breve: 'Misura il tampone', colore: '#2F6DB5', hex: 0x2f6db5, tasto: 'GRILLETTO  (dito indice)' },
+  { k: 'misura', tool: 'measure', breve: 'Misura la quota', colore: '#2F6DB5', hex: 0x2f6db5, tasto: 'GRILLETTO  (dito indice)' },
   { k: 'nota', tool: 'note', breve: 'Lascia una nota', colore: '#B00020', hex: 0xb00020, tasto: 'GRILLETTO  (dito indice)' }];
 const stepIndex = () => { const i = STEPS.findIndex((s) => !xr.done[s.k]); return i < 0 ? STEPS.length : i; };
 const currentTool = () => (STEPS[stepIndex()] || { tool: 'measure' }).tool;
@@ -450,8 +482,8 @@ for (let i = 0; i < 2; i++) {
     if (tool === 'measure' && !hit?.snapped) {                   // nella prova guidata valgono solo i due bersagli
       setMsg(`Non sei sul cerchio ${app.pending ? 2 : 1}: avvicina il raggio finché il cursore diventa verde.`); pulse(c, 0.2, 20); return;
     }
-    if (tool === 'note' && hit && partOf(hit.object) !== NOTE_PART) {   // la nota va sulla parte indicata dal docente
-      setMsg(`Questa è ${partLabel(partOf(hit.object))}: punta ${partLabel(NOTE_PART)}, che lampeggia.`); pulse(c, 0.2, 20); return;
+    if (tool === 'note' && hit && partOf(hit.object) !== prova().nota) {   // la nota va sulla parte indicata dal docente
+      setMsg(`Questa è ${partLabel(partOf(hit.object))}: punta ${partLabel(prova().nota)}, che lampeggia.`); pulse(c, 0.2, 20); return;
     }
     if (!hit) { setMsg('Il raggio non tocca il morsetto.'); return; }
     pick(hit, tool); pulse(c);
@@ -530,7 +562,7 @@ function resetSession() {
   markers.clear();
   if (app.model) { app.state = S.initialState(app.model); applyState(); editor.syncDrive(); }
   app.mech = null;                                   // lo stato iniziale non conta come chiusura
-  if (app.root) benchMark.userData.setModel(app.root.parent);   // anteprima della posa: copia del morsetto chiuso
+  if (app.root) benchMark.userData.setModel(modelRoot);   // anteprima della posa: copia del modello com'è all'inizio
   stats.reset?.();
   setMsg('');
 }
@@ -568,7 +600,7 @@ const mTargets = [1, 2].map((n) => {
 });
 const dimension = createDimension(); scene.add(dimension);   // quota della misura, come nel disegno tecnico
 function measurePoints() {                         // nella stanza: fondo del tampone e banco sotto di esso
-  const n = app.nodes.get('Tampone:1'); if (!n) return null;
+  const n = app.nodes.get(prova().parte); if (!n) return null;
   const b = new THREE.Box3().setFromObject(n), c = b.getCenter(new THREE.Vector3());
   const p1 = new THREE.Vector3(c.x, b.min.y, c.z);
   const p2 = placement.worldToLocal(p1.clone()); p2.y = 0; placement.localToWorld(p2);
@@ -580,7 +612,7 @@ function snapMeasure(hit) {
   const o = ray.ray.origin, d = ray.ray.direction;   // anche senza toccare la mesh: basta passare vicino al bersaglio
   const t = Math.max(0, want.clone().sub(o).dot(d)), closest = o.clone().addScaledVector(d, t);
   if (closest.distanceTo(want) < SNAP) {
-    const obj = app.pending ? bench : (app.nodes.get('Tampone:1') || hit?.object);
+    const obj = app.pending ? bench : (app.nodes.get(prova().parte) || hit?.object);
     return { point: want.clone(), object: obj, distance: t, snapped: true };
   }
   return hit;
@@ -600,11 +632,11 @@ function updateMeasureAids(on, hitPoint, t) {
   });
   const eye = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());
   if (on && app.pending && hitPoint) {                        // quota in diretta dal primo punto al raggio
-    const a = placement.localToWorld(new THREE.Vector3(...app.pending));
+    const a = sceneWorld(app.pending);
     const mm = measureMm(app.meta.cad_to_scene, app.pending, sceneLocal(hitPoint));
     dimension.userData.update(a, hitPoint, `${num(mm, 1)} mm`, eye);
   } else if (xr.dim) {                                        // misura fatta: la quota resta sul modello
-    const a = placement.localToWorld(new THREE.Vector3(...xr.dim.a)), b = placement.localToWorld(new THREE.Vector3(...xr.dim.b));
+    const a = sceneWorld(xr.dim.a), b = sceneWorld(xr.dim.b);
     dimension.userData.update(a, b, `${num(xr.dim.mm)} mm`, eye, xr.dim.ok ? '#2E7D32' : '#B00020');
   } else dimension.userData.hide();
 }
@@ -613,7 +645,7 @@ band.visible = false; scene.add(band);       // elastico fra mano e punto di pre
 const GAP_LOST = 80;                                               // mm: oltre, la presa si perde
 function gripWorld(g) {
   const p = cadToScene(app.meta.cad_to_scene, S.placePoint(app.state.poses[g.member], g.local));
-  return placement.localToWorld(new THREE.Vector3(...p));
+  return sceneWorld(p);
 }
 function panelChoice() {                                          // scelta del pannello sotto il raggio, o -1
   const h = ray.intersectObject(panel.mesh, false)[0];
@@ -686,7 +718,7 @@ function blockingIssue(st) {
   const ko = (n) => moduleStatus[n] === false;
   if (!st) return null;
   if (st.k === 'serrato' && ko(3)) return 'Il modulo 3 (solutore) non è completo: la leva non si muove.';
-  if (st.k === 'serrato' && !app.desc?.stati?.some((x) => x.nome === 'serrato')) return 'Il descrittore non ha lo stato «serrato»: questo passo non si chiude.';
+  if (st.k === 'serrato' && !app.desc?.stati?.some((x) => x.nome === prova().stato)) return `Il descrittore non ha lo stato «${prova().stato}»: questo passo non si chiude.`;
   if ((st.k === 'serrato' || st.k === 'misura' || st.k === 'nota') && ko(4)) return 'Il modulo 4 (sessione) non è completo: presa, misura e note non funzionano.';
   return null;
 }
@@ -706,24 +738,30 @@ function updatePanel(safe, t) {
     istruzione = xr.probe ? 'Il tavolo è riconosciuto: premi il grilletto.' : 'Punta il tavolo con il raggio verde.';
     dettaglio = xr.probe ? `trovato con: ${xr.probe}` : 'Quando sul tavolo compare il cerchio verde, premi. Senza cerchio, il morsetto va sulla punta del controller.';
   } else if (st.k === 'serrato') {
-    const open = lev !== null && lev > 7.13;
-    istruzione = app.grab ? (open ? 'Ora spingi la leva giù, fino in fondo.' : 'Bene. Ora tirala su, poi richiudila.')
+    const pr = prova(), sd = app.desc?.stati?.find((x) => x.nome === pr.stato);
+    const sj = sd ? app.model?.joints.find((x) => x.name === sd.coppia) : null;
+    const v = sj ? safe(() => S.jointCoordinate(app.state, sj), null) : lev;
+    const [a, b] = sd?.intervallo || [0, 7.13], unit = sj?.type === 'prismatico' ? ' mm' : '°';
+    const fuori = v !== null && (v < a || v > b);
+    const cosa = partLabel(grabbableParts()[0] || 'Leva:1');
+    istruzione = app.grab ? (fuori ? `Ora riporta ${cosa} nello stato «${pr.stato}».` : `Bene. Ora porta ${cosa} fuori da «${pr.stato}», poi riportala.`)
       : xr.hover ? 'Ci sei: tieni premuto il tasto laterale.'
-      : 'Avvicina il controller alla leva gialla, finché si illumina.';
-    dettaglio = `leva a ${lev === null ? '—' : num(lev, 1) + '°'}: aprila oltre 7°, poi chiudila. Alla chiusura il controller vibra.`;
+      : `Avvicina il controller a ${cosa}, gialla, finché si illumina.`;
+    dettaglio = `${sd?.coppia || 'coppia'} a ${v === null ? '—' : num(v, 1) + unit}: «${pr.stato}» vale fra ${num(a, 2)} e ${num(b, 2)}${unit}. Uscite e rientrate: al rientro il controller vibra.`;
   } else if (st.k === 'misura') {
-    istruzione = app.pending ? 'Misura 2 di 2: punta il cerchio 2, sul banco, e premi.' : 'Misura 1 di 2: punta il cerchio 1, sotto il tampone giallo, e premi.';
-    dettaglio = app.pending ? 'La linea blu mostra la distanza in diretta. Nel CAD è 11,00 mm.'
-      : 'Si misura quanto il tampone sta sopra il banco. Vicino al cerchio il punto si aggancia (diventa verde).';
+    const pr = prova();
+    istruzione = app.pending ? 'Misura 2 di 2: punta il cerchio 2, sul banco, e premi.' : `Misura 1 di 2: punta il cerchio 1, sotto ${pr.cosa} (in giallo), e premi.`;
+    dettaglio = app.pending ? `La linea blu mostra la distanza in diretta. Nel CAD è ${num(pr.quota, 2)} mm.`
+      : `Si misura quanto ${pr.cosa} sta sopra il banco. Vicino al cerchio il punto si aggancia (diventa verde).`;
   } else if (xr.noteDraft) {
     istruzione = `Nota per ${partLabel(xr.noteDraft.part)}: punta una frase e premi.`;
     scelte = NOTE_TEXTS; sceltaEvid = xr.choiceHover ?? -1;
   } else {
-    istruzione = `Punta ${partLabel(NOTE_PART)}, che lampeggia, e premi il grilletto.`;
+    istruzione = `Punta ${partLabel(prova().nota)}, che lampeggia, e premi il grilletto.`;
     const m = xr.measure;
     if (m) {
       const ok = Math.abs(m.check.errPct) <= 5;
-      dettaglio = `Misura: ${num(m.mm)} mm, scarto ${m.check.errPct > 0 ? '+' : ''}${num(m.check.errPct, 1)} % dagli 11,00 mm del CAD: ${ok ? 'entro' : 'fuori'} ±5 %.`;
+      dettaglio = `Misura: ${num(m.mm)} mm, scarto ${m.check.errPct > 0 ? '+' : ''}${num(m.check.errPct, 1)} % dai ${num(prova().quota, 2)} mm del CAD: ${ok ? 'entro' : 'fuori'} ±5 %.`;
       coloreDettaglio = ok ? '#2E7D32' : '#B00020';
     }
   }
@@ -733,7 +771,7 @@ function updatePanel(safe, t) {
     tasto: st && !scelte ? st.tasto : '', coloreTasto: st ? st.colore : '',
     passi: STEPS.map((s) => ({ testo: s.breve, fatto: !!xr.done[s.k] })),
     messaggio: performance.now() - (app.hud.t || 0) < 6000 ? app.hud.msg : '' });   // gli esiti brevi scadono dopo 6 s
-  xrHighlight(!st ? [] : st.k === 'serrato' ? grabbableParts() : st.k === 'misura' ? ['Tampone:1'] : st.k === 'nota' ? [NOTE_PART] : [], t);
+  xrHighlight(!st ? [] : st.k === 'serrato' ? grabbableParts() : st.k === 'misura' ? [prova().parte] : st.k === 'nota' ? [prova().nota] : [], t);
   // il pannello sta a sinistra del modello, poco sopra, girato verso la testa
   const head = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());
   const side = new THREE.Vector3(-0.36, 0.20, -0.10).applyQuaternion(placement.quaternion);   // lontano dalle mani
@@ -768,7 +806,7 @@ function stepStates() {
   const prev = app.mech;
   const r = updateState(stati, coords, prev);
   app.mech = r.state;
-  if (r.entered === 'serrato' && prev && renderer.xr.isPresenting) mark('serrato');   // chiusura oltre il punto morto, non lo stato iniziale
+  if (r.entered === prova().stato && prev && renderer.xr.isPresenting) mark('serrato');   // chiusura oltre il punto morto, non lo stato iniziale
   if (r.entered) setMsg(`Stato: ${r.entered}`);
   if (r.signal === 'vibrazione') {
     const ses = renderer.xr.getSession();

@@ -1,10 +1,10 @@
-// Ricerca del banco nel visore (slide 20–23) e ancora del modello. Modulo fornito.
+// Ricerca del banco nel visore e ancora del modello (slide «Il banco e l'ancora»; in appendice «Il metodo RANSAC» e «L'ancora»). Modulo fornito.
 // Usa, se il browser le concede, le funzioni WebXR della stanza, dalla più affidabile:
 //   1  piani della stanza (plane-detection): il piano «table» segnato in Space Setup, o un piano orizzontale;
 //   2  hit test: il visore interseca il raggio con la sua ricostruzione della stanza (sensore di profondità);
-//   3  RANSAC sui vertici della mesh della stanza (mesh-detection) vicini al raggio (slide 21);
+//   3  RANSAC sui vertici della mesh della stanza (mesh-detection) vicini al raggio (slide «Il metodo RANSAC»);
 //   4  ripiego: la punta del controller.
-// La posa si fissa con un'ancora (anchors): il visore la aggiorna quando corregge la mappa (slide 23).
+// La posa si fissa con un'ancora (anchors): il visore la aggiorna quando corregge la mappa (slide «L'ancora»).
 import * as THREE from 'three';
 import { ransacPlane } from '../lib/ransac.js';
 
