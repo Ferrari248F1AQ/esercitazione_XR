@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisione cinematica in realtà estesa</title>
+<style>
+  @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; src: url(assets/AtkinsonHyperlegible-Regular.ttf) format("truetype"); }
+  @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; src: url(assets/AtkinsonHyperlegible-Bold.ttf) format("truetype"); }
+  :root { --g: #FCC941; --scuro: #333; --grigio: #595959; --fondo: #F2F2F2; --blu: #2F6DB5; --verde: #2E7D32; --rosso: #B00020; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: 'Atkinson Hyperlegible', Arial, sans-serif; color: #000; background: #fff; }
+  body { display: grid; grid-template-rows: auto 1fr auto; border-left: 8px solid var(--g); }
+  header { padding: 10px 22px 8px; border-bottom: 2px solid var(--scuro); display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; margin: 0; }
+  header .occ { color: var(--grigio); font-weight: 700; font-size: 14px; }
+  header .loghi { margin-left: auto; display: flex; gap: 22px; align-items: center; } header .loghi img { height: 52px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 0; }
+  #view { position: relative; min-height: 380px; overflow: hidden; }
+  #view canvas { display: block; }
+  #xrbuttons { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 10px; }
+  #xrbuttons > * { position: static !important; transform: none !important; font-family: inherit !important; }
+  .lato { border-left: 1px solid #D9D9D9; overflow: auto; min-height: 0; }
+  .pannello { padding: 12px 18px; }
+  .testata { font-weight: 700; color: var(--grigio); font-size: 13px; border-bottom: 2px solid var(--scuro); padding-bottom: 4px; margin-bottom: 8px; }
+  .riga { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0; font-size: 14px; }
+  select, button, input[type=text], input[type=number] { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid #BFBFBF; background: #fff; border-radius: 4px; }
+  select, button { cursor: pointer; }
+  header select { font-size: 16px; min-height: 44px; }
+  button.prim, button.on { background: var(--g); border-color: var(--g); font-weight: 700; }
+  input[type=number] { width: 78px; } input[type=range] { accent-color: #333; }
+  #drive { flex: 1; min-width: 160px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th { text-align: left; color: var(--grigio); font-size: 12px; border-bottom: 2px solid var(--scuro); padding: 4px 6px; }
+  td { border-bottom: 1px solid #E3E3E3; padding: 5px 6px; vertical-align: top; }
+  tr.sel td { background: #E8F0FA; } tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--fondo); }
+  .ok, .no, .na { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 3px; white-space: nowrap; }
+  .ok { background: #E3F0E4; color: var(--verde); } .no { background: #F6DADF; color: var(--rosso); } .na { background: #F2F2F2; color: var(--grigio); }
+  .nota, .dida { font-size: 12.5px; color: var(--grigio); }
+  .mono { font-variant-numeric: tabular-nums; }
+  .vuoto { color: var(--grigio); font-size: 13px; padding: 4px 6px; }
+  #legenda { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: var(--grigio); padding: 8px 22px; border-top: 1px solid #D9D9D9; }
+  #legenda #msg { margin-left: auto; color: #000; }
+  .pal { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
+  .pal.lin { height: 3px; vertical-align: 3px; } .pal.pt { border-radius: 50%; width: 9px; height: 9px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) { body { display: block; } main { display: block; } #view { height: 58vh; } .lato { border-left: 0; border-top: 1px solid #D9D9D9; overflow: visible; } header .loghi img { height: 30px; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<header>
+  <h1>Revisione cinematica</h1>
+  <select id="modo" aria-label="Modalità">
+    <option value="editor">Editor del descrittore</option>
+    <option value="session">Sessione di revisione</option>
+  </select>
+  <span class="occ" id="occ"></span>
+  <span class="loghi"><img src="assets/logo_univaq.png" alt="Università degli Studi dell'Aquila"><img src="assets/logo_diiie.png" alt="DIIIE"><img src="assets/logo_prodeslab.png" alt="ProDesLab"></span>
+</header>
+<main>
+  <div id="view"><div id="xrbuttons"></div></div>
+
+  <div class="lato" id="panelEditor">
+    <div class="pannello">
+      <div class="testata">Membri del meccanismo</div>
+      <div class="riga"><input id="memberName" type="text" placeholder="nome del membro" size="16">
+        <label><input id="memberFixed" type="checkbox"> fisso</label><button id="addMember" class="prim">Aggiungi membro</button></div>
+      <table><thead><tr><th>Membro</th><th>Parti (occorrenze dello STEP)</th></tr></thead><tbody id="members"></tbody></table>
+    </div>
+    <div class="pannello">
+      <div class="testata">Parte selezionata</div>
+      <div id="partInfo" class="riga nota">Clic su una parte nella vista 3D.</div>
+      <div class="riga"><select id="assignTo"></select><button id="assign">Assegna al membro</button></div>
+      <table><thead><tr><th>Asse</th><th>Diametro</th><th>Lunghezza</th><th>Centro [mm]</th></tr></thead><tbody id="axes"></tbody></table>
+      <div class="dida">Assi ricavati dalla B-rep (superfici cilindriche). Clic su un asse per sceglierlo.</div>
+    </div>
+    <div class="pannello">
+      <div class="testata">Nuova coppia sull'asse selezionato</div>
+      <div id="axisInfo" class="riga nota">Scegli un asse nella tabella della parte.</div>
+      <div class="riga">nome <input id="jName" type="text" size="3" value="A">
+        <select id="jType"><option value="rotoidale">rotoidale</option><option value="prismatico">prismatico</option></select>
+        <select id="jM1"></select> – <select id="jM2"></select></div>
+      <div class="riga">limiti <input id="jLo" type="number" placeholder="min"> <input id="jHi" type="number" placeholder="max">
+        <label><input id="jInv" type="checkbox"> inverti</label><label><input id="jDrv" type="checkbox"> azionata</label>
+        <button id="addJoint" class="prim">Aggiungi coppia</button></div>
+      <table><thead><tr><th>Coppia</th><th>Tipo</th><th>Membri</th><th>Asse</th><th>Limiti</th></tr></thead><tbody id="joints"></tbody></table>
+    </div>
+    <div class="pannello">
+      <div class="testata">Verifica del descrittore</div>
+      <div class="riga"><button id="validate" class="prim">Verifica</button><button id="loadRef">Carica il descrittore di riferimento</button></div>
+      <div id="report"></div>
+    </div>
+    <div class="pannello">
+      <div class="testata">Prova del meccanismo</div>
+      <div class="riga">coppia azionata <input id="drive" type="range" min="0" max="100" step="0.5" value="0"><b id="driveVal" class="mono"></b></div>
+      <div class="riga"><button id="exportDesc">Esporta descriptor.json</button>
+        <label class="nota">Apri un descrittore <input id="openDesc" type="file" accept=".json"></label></div>
+    </div>
+  </div>
+
+  <div class="lato" id="panelSession" hidden>
+    <div class="pannello">
+      <div class="testata">Strumenti</div>
+      <div class="riga"><button id="toolGrab" class="on">Presa</button><button id="toolMeasure">Misura</button><button id="toolNote">Annota</button>
+        <button id="exportNotes">Esporta annotazioni</button></div>
+      <div class="dida" id="toolHelp"></div>
+      <div class="riga" id="moti"></div>
+    </div>
+    <div class="pannello">
+      <div class="testata">Stato della sessione</div>
+      <table><thead><tr><th>Grandezza</th><th>Valore</th><th>Riferimento</th><th>Esito</th></tr></thead><tbody id="stato"></tbody></table>
+    </div>
+    <div class="pannello">
+      <div class="testata">Annotazioni per il CAD</div>
+      <table><thead><tr><th>Parte</th><th>Punto CAD [mm]</th><th>Testo</th></tr></thead><tbody id="notes"></tbody></table>
+      <div class="dida">Ogni annotazione porta la parte, il punto in coordinate CAD e la versione del modello.</div>
+    </div>
+  </div>
+</main>
+<div id="legenda">
+  <span><span class="pal" style="background:#2F6DB5"></span>parte selezionata</span>
+  <span><span class="pal lin" style="background:#B00020"></span>asse scelto</span>
+  <span><span class="pal pt" style="background:#B00020"></span>annotazione</span>
+  <span><span class="pal lin" style="background:#FCC941"></span>raggio del controller</span>
+  <span id="msg"></span>
+</div>
+<script type="module" src="./src/app/main.js"></script>
+</body>
+</html>

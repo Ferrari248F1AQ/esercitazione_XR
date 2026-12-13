@@ -1,0 +1,139 @@
+{
+  "modello": "Morsetto_ginocchiera",
+  "versione": "v1",
+  "unita": "mm",
+  "membri": [
+    {
+      "nome": "telaio",
+      "fisso": true,
+      "parti": [
+        "Base:1",
+        "Perno_con_testa_D6x27_con_gola_per_DIN_6799:1",
+        "Perno_con_testa_D6x27_con_gola_per_DIN_6799:2",
+        "Perno_con_testa_D6x27_con_gola_per_DIN_6799:3",
+        "Boccola_distanziale_D10-D6x5,3:1",
+        "Boccola_distanziale_D10-D6x5,3:2",
+        "Anello_DIN_6799_-_5:1",
+        "Anello_DIN_6799_-_5:2",
+        "Anello_DIN_6799_-_5:3"
+      ]
+    },
+    {
+      "nome": "braccio",
+      "parti": [
+        "Braccio:1",
+        "Perno_D6x16_con_due_gole_per_DIN_6799:1",
+        "Anello_DIN_6799_-_5:4",
+        "Anello_DIN_6799_-_5:5",
+        "Tampone:1",
+        "Dado_ISO_4032_-_M8_-_8:1",
+        "Vite_ISO_4026_-_M8x35_-_45H:1"
+      ]
+    },
+    {
+      "nome": "biella",
+      "parti": [
+        "Biella:1"
+      ]
+    },
+    {
+      "nome": "leva",
+      "parti": [
+        "Leva:1",
+        "Impugnatura:1",
+        "Perno_D6x18_forzato:1"
+      ]
+    }
+  ],
+  "coppie": [
+    {
+      "nome": "A",
+      "tipo": "rotoidale",
+      "membri": [
+        "telaio",
+        "braccio"
+      ],
+      "asse": "Base:1#6"
+    },
+    {
+      "nome": "B",
+      "tipo": "rotoidale",
+      "membri": [
+        "braccio",
+        "biella"
+      ],
+      "asse": "Braccio:1#1"
+    },
+    {
+      "nome": "C",
+      "tipo": "rotoidale",
+      "membri": [
+        "biella",
+        "leva"
+      ],
+      "asse": "Leva:1#1"
+    },
+    {
+      "nome": "D",
+      "tipo": "rotoidale",
+      "membri": [
+        "telaio",
+        "leva"
+      ],
+      "asse": "Base:1#5",
+      "inverti": true,
+      "limiti": [
+        0,
+        100
+      ],
+      "azionato": true
+    }
+  ],
+  "interazione": {
+    "afferrabili": [
+      {
+        "parte": "Impugnatura:1",
+        "presa": "diretta"
+      },
+      {
+        "parte": "Leva:1",
+        "presa": "diretta"
+      }
+    ]
+  },
+  "stati": [
+    {
+      "nome": "serrato",
+      "coppia": "D",
+      "intervallo": [
+        0,
+        7.13
+      ],
+      "segnale": "vibrazione"
+    },
+    {
+      "nome": "aperto",
+      "coppia": "D",
+      "intervallo": [
+        7.13,
+        100
+      ]
+    }
+  ],
+  "moti": [
+    {
+      "nome": "chiusura automatica",
+      "coppia": "D",
+      "a": 0,
+      "durata_s": 1.0,
+      "legge": "cicloidale"
+    },
+    {
+      "nome": "apertura automatica",
+      "coppia": "D",
+      "a": 100,
+      "durata_s": 1.0,
+      "legge": "cicloidale"
+    }
+  ]
+}
