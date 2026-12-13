@@ -52,7 +52,7 @@ cd web && node --test tests/session.test.js    # modulo 4
 Dalla cartella principale del progetto, quella che contiene `web/` e `data/`:
 
 ```bash
-python -m http.server 8000
+python serve.py            # come python -m http.server 8000, ma senza cache: il visore vede sempre il codice nuovo
 ```
 
 Poi aprite `http://localhost:8000/web/` nel browser. Per provare la parte XR senza visore installate in Chrome l'estensione **Immersive Web Emulator** di Meta.
@@ -76,7 +76,29 @@ WebXR richiede HTTPS oppure `localhost`. Ci sono due strade.
 1. **Cavo USB:** collegate il visore con la modalità sviluppatore attiva ed eseguite `adb reverse tcp:8000 tcp:8000`. Poi aprite `http://localhost:8000/web/` nel browser del visore.
 2. **Pubblicazione:** caricate la cartella su GitHub Pages (HTTPS) e aprite l'indirizzo pubblicato dal visore.
 
-*VR* apre la sessione immersiva; *AR* apre la realtà mista con il passthrough: il morsetto compare sul banco reale. Il grilletto del controller afferra, misura o annota, a seconda dello strumento scelto.
+Prima di entrare scrivete il nome del gruppo nel campo **Gruppo** in alto (oppure aprite `…/web/?gruppo=G3`). In alto a destra, «Moduli 1 ✓ 2 ✓ 3 ✓ 4 ✓» dice quali moduli funzionano: con un ✗ la prova nel visore si ferma al passo che ne ha bisogno.
+
+**START AR** apre la realtà mista con il passthrough. La prova è guidata in quattro passi (slide 44); il pannello accanto al morsetto dice cosa fare:
+1. puntate il tavolo: quando compare il cerchio verde, grilletto;
+2. avvicinate il controller alla leva finché si illumina, tenete premuto il tasto laterale (o il grilletto), apritela e richiudetela: alla chiusura il controller vibra;
+3. misura: grilletto sul cerchio 1 (sotto il tampone), poi sul cerchio 2 (sul banco);
+4. nota: grilletto sulla parte che lampeggia, poi scegliete una frase sul pannello.
+
+Ogni passo completato viene salvato **sul PC** in `consegna/prova_<gruppo>_<ora>.json` (tempi, misura, scarto, note): è il file da consegnare. Funziona con `serve.py` e il cavo USB. **A/X tenuto premuto** azzera la prova; ogni nuovo ingresso in AR riparte comunque dal passo 1. Lo **stick premuto** riporta il morsetto davanti a voi. La parte su cui lasciare la nota si cambia con `?nota=Leva:1`.
+
+## Nel visore: domande frequenti
+
+Sul polso sinistro c'è sempre la scheda dei comandi: basta girarlo.
+
+| Domanda | Risposta |
+|---|---|
+| Come ricomincio da capo? | Tenete premuto **A** o **X** finché la barra rossa sul pannello si riempie. Anche uscire e rientrare in AR riparte dal passo 1. |
+| Non vedo più il morsetto. | Premete lo **stick** (la levetta) di un controller: il morsetto torna davanti a voi e si rifà solo la posa. |
+| Il tavolo non diventa verde. | Avvicinatevi e puntate il piano del tavolo. Se non si colora, premete comunque il grilletto: il morsetto va sulla punta del controller. Il tavolo deve essere segnato in *Space Setup*. |
+| La leva non si muove. | Avvicinate il controller alla leva finché si illumina, poi tenete premuto il tasto laterale. Se il pannello mostra un riquadro rosso, manca un modulo («Moduli» in alto nella pagina). |
+| La misura non parte. | Il punto vale solo sul cerchio indicato: quando il cursore diventa verde, premete il grilletto. |
+| Dove finiscono i risultati? | Sul PC collegato, in `consegna/prova_<gruppo>_<ora>.json`. |
+| Come esco? | Tasto Meta (il logo) sul controller destro, poi *Esci*. |
 
 ## Formati di scambio tra i moduli
 

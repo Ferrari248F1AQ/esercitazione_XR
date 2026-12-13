@@ -14,12 +14,18 @@
   header { padding: 10px 22px 8px; border-bottom: 2px solid var(--scuro); display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
   header h1 { font-size: 22px; margin: 0; }
   header .occ { color: var(--grigio); font-weight: 700; font-size: 14px; }
+  header .gruppo { font-weight: 700; font-size: 14px; } header .gruppo input { margin-left: 6px; }
+  header .moduli { font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 4px; background: #EEE; }
+  header .moduli.ko { background: #FCE4E8; color: #B00020; }
   header .loghi { margin-left: auto; display: flex; gap: 22px; align-items: center; } header .loghi img { height: 52px; }
   main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 0; }
   #view { position: relative; min-height: 380px; overflow: hidden; }
   #view canvas { display: block; }
   #xrbuttons { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 10px; }
   #xrbuttons > * { position: static !important; transform: none !important; font-family: inherit !important; }
+  #xrbuttons { align-items: center; }
+  #xrbuttons > .xr-ar { width: 170px !important; padding: 16px 10px !important; font-size: 18px !important; font-weight: 700; background: var(--g) !important; color: #000 !important; border: 2px solid #000 !important; opacity: 1 !important; }
+  #xrbuttons > .xr-vr { width: 90px !important; padding: 8px 6px !important; font-size: 11px !important; background: var(--grigio) !important; }
   .lato { border-left: 1px solid #D9D9D9; overflow: auto; min-height: 0; }
   .pannello { padding: 12px 18px; }
   .testata { font-weight: 700; color: var(--grigio); font-size: 13px; border-bottom: 2px solid var(--scuro); padding-bottom: 4px; margin-bottom: 8px; }
@@ -57,7 +63,9 @@
     <option value="editor">Editor del descrittore</option>
     <option value="session">Sessione di revisione</option>
   </select>
+  <label class="gruppo">Gruppo <input type="text" id="gruppo" placeholder="es. G3" maxlength="20" size="8" autocomplete="off"></label>
   <span class="occ" id="occ"></span>
+  <span class="moduli" id="moduli" title="Moduli completati: ✓ funziona, ✗ ancora da implementare"></span>
   <span class="loghi"><img src="assets/logo_univaq.png" alt="Università degli Studi dell'Aquila"><img src="assets/logo_diiie.png" alt="DIIIE"><img src="assets/logo_prodeslab.png" alt="ProDesLab"></span>
 </header>
 <main>
