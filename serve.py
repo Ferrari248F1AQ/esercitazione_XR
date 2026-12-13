@@ -8,7 +8,7 @@ e, dopo una modifica, continua a eseguire il codice vecchio.
 
 Prova nel visore: la pagina invia a POST /__consegna i risultati (tempi dei passi, misura, note).
 Il server li salva in consegna/prova_<gruppo>_<ora>.json, nella cartella da cui è avviato:
-è il file da consegnare (slide 44-45). Con `adb reverse` la richiesta arriva al PC collegato.
+è il file da consegnare (slide «La prova finale nel visore»). Con `adb reverse` la richiesta arriva al PC collegato.
 """
 import http.server
 import json

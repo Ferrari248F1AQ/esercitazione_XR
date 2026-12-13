@@ -4,6 +4,8 @@ Progettazione assistita dal calcolatore · Laboratorio XR
 
 Questa web app porta un assieme meccanico dal CAD al visore e permette di azionarlo con la mano. È fatta di quattro moduli in catena. Ogni gruppo lavora da solo e li completa tutti e quattro con l'aiuto dell'IA, partendo da questo scheletro funzionante e dai test.
 
+**Da dove partire:** [GUIDA_STUDENTI.md](GUIDA_STUDENTI.md) porta passo passo dall'installazione alla prova nel visore e al vostro progetto d'anno.
+
 ```
 CAD qualsiasi ──STEP──▶ 1 Conversione ──▶ model.glb  (mesh, una per componente; radice "CAD")
                                      └──▶ axes.json  (catalogo degli assi: cilindri della B-rep)
