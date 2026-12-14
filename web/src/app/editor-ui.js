@@ -24,11 +24,28 @@ export function initEditor(ctx) {
     $('jName').value = String.fromCharCode(65 + d.coppie.length);
     const j = ctx.drivenJoint();
     if (j) { const r = $('drive'); r.min = j.limits ? j.limits[0] : -180; r.max = j.limits ? j.limits[1] : 180; }
-    syncDrive(); showPart(); showAxisInfo();
+    syncDrive(); showPart(); showAxisInfo(); showParts();
+  }
+
+  // Elenco delle occorrenze: selezione per nome e visibilità, per le parti che nella vista 3D sono coperte da altre
+  function showParts() {
+    const cat = ctx.catalog; if (!cat) return;
+    const member = (p) => { try { return memberOfPart(ctx.desc, p, cat); } catch { return null; } };
+    $('parts').innerHTML = cat.occorrenze.map((p) => { const m = member(p), h = ctx.isPartHidden(p);
+      return `<tr data-p="${esc(p)}" class="clic ${p === part ? 'sel' : ''} ${h ? 'nasc' : ''}"><td>${esc(p)}</td><td>${m ? esc(m) : '<span class="na">nessuno</span>'}</td>`
+        + `<td><input type="checkbox" aria-label="visibile" ${h ? '' : 'checked'}></td></tr>`; }).join('');
+    for (const el of $('parts').children) {
+      el.onclick = () => selectPart(el.dataset.p);
+      const c = el.querySelector('input'); c.onclick = (e) => e.stopPropagation();
+      c.onchange = () => { ctx.setPartVisible(el.dataset.p, c.checked); showParts(); };
+    }
+    const n = cat.occorrenze.filter((p) => ctx.isPartHidden(p)).length;
+    $('hiddenInfo').textContent = n ? `${n} ${n === 1 ? 'parte nascosta' : 'parti nascoste'}` : '';
+    $('showAll').disabled = !n; $('hidePart').disabled = !part || ctx.isPartHidden(part);
   }
 
   function showPart() {
-    if (!part) { $('partInfo').textContent = 'Clic su una parte nella vista 3D.'; $('axes').innerHTML = '<tr><td colspan="4" class="vuoto">—</td></tr>'; return; }
+    if (!part) { $('partInfo').textContent = 'Clic su una parte nella vista 3D o nell\'elenco.'; $('axes').innerHTML = '<tr><td colspan="4" class="vuoto">—</td></tr>'; return; }
     const m = memberOfPart(ctx.desc, part, ctx.catalog);
     $('partInfo').innerHTML = `<b>${esc(part)}</b> · membro: ${m ? esc(m) : '<i>nessuno</i>'}`;
     const n = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -47,7 +64,7 @@ export function initEditor(ctx) {
     if (mm.length === 2) { $('jM1').value = mm[0]; $('jM2').value = mm[1]; }
   }
 
-  function selectPart(p) { part = p; axis = null; ctx.highlight(p); ctx.showAxis(null); showPart(); showAxisInfo(); }
+  function selectPart(p) { part = p; axis = null; ctx.highlight(p); ctx.showAxis(null); showPart(); showAxisInfo(); showParts(); }
   function selectAxis(id) { axis = id; ctx.showAxis(ctx.catalog.assi.find((a) => a.id === id)); showPart(); showAxisInfo(); }
 
   function syncDrive() {
@@ -66,6 +83,8 @@ export function initEditor(ctx) {
       limiti: lo !== '' && hi !== '' ? [Number(lo), Number(hi)] : null, inverti: $('jInv').checked, azionato: $('jDrv').checked });
     apply(d);
   });
+  $('hidePart').onclick = () => guard(() => { if (!part) throw new Error('nessuna parte selezionata'); ctx.setPartVisible(part, false); showParts(); });
+  $('showAll').onclick = () => { ctx.showAllParts(); showParts(); };
   $('validate').onclick = () => guard(() => {
     const v = validate(ctx.desc, ctx.catalog);
     let g = null; try { if (ctx.model) g = dof(ctx.model, ctx.state); } catch { g = null; }

@@ -60,7 +60,7 @@ python serve.py            # come python -m http.server 8000, ma senza cache: il
 Poi aprite `http://localhost:8000/web/` nel browser. Per provare la parte XR senza visore installate in Chrome l'estensione **Immersive Web Emulator** di Meta.
 
 - **Editor del descrittore:**
-  - clic su una parte, poi la assegnate a un membro;
+  - clic su una parte, poi la assegnate a un membro; se la parte è coperta da altre, la selezionate da *Elenco delle parti* oppure nascondete quelle che la coprono (*Nascondi la parte selezionata*);
   - scegliete un asse dall'elenco: l'editor mostra le parti coassiali e propone i due membri;
   - create la coppia;
   - *Verifica* mostra errori, anelli e gradi di libertà;

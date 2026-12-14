@@ -266,6 +266,7 @@ function driveSteps(value) {
 const editor = initEditor({
   get catalog() { return app.catalog; }, get desc() { return app.desc; }, get model() { return app.model; }, get state() { return app.state; },
   setDescriptor, loadReference, driveTo, drivenJoint, highlight, showAxis,
+  setPartVisible, showAllParts, isPartHidden: (p) => hiddenParts.has(p),
 });
 
 // ----------------------------------------------------------------------------- selezione e assi
@@ -276,6 +277,15 @@ function highlight(part) {
   highlighted = part ? app.nodes.get(part) : null;
   if (highlighted) highlighted.traverse((o) => { if (o.isMesh) { o.userData.mat = o.material; o.material = highlightMat; } });
 }
+// Parti nascoste nell'editor: non si disegnano e il clic le attraversa (serve per le parti coperte da altre).
+// Si nascondono solo le mesh proprie della parte, non quelle delle sottoparti.
+const hiddenParts = new Set();
+function setPartVisible(part, vis) {
+  const n = app.nodes.get(part); if (!n) return;
+  n.traverse((o) => { if (o.isMesh && partOf(o) === part) o.visible = vis; });
+  if (vis) hiddenParts.delete(part); else hiddenParts.add(part);
+}
+function showAllParts() { for (const p of [...hiddenParts]) setPartVisible(p, true); }
 const axisLine = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1, 12), new THREE.MeshBasicMaterial({ color: 0xb00020 }));
 axisLine.visible = false;
 function showAxis(ax) {
@@ -290,7 +300,7 @@ function showAxis(ax) {
 // ----------------------------------------------------------------------------- interazione
 const ray = new THREE.Raycaster();
 const pickables = (tool = app.tool) => (tool === 'measure' ? [app.root, bench] : [app.root]);
-const firstHit = (tool) => ray.intersectObjects(pickables(tool), true).find((h) => h.object.isMesh && h.object !== axisLine);
+const firstHit = (tool) => ray.intersectObjects(pickables(tool), true).find((h) => h.object.isMesh && h.object.visible && h.object !== axisLine);
 function partOf(o) { while (o && !o.userData.part) o = o.parent; return o?.userData.part || null; }
 function memberOf(o) { while (o && o.userData.member === undefined) o = o.parent; return o ? o.userData.member : null; }
 const sceneLocal = (pWorld) => modelRoot.worldToLocal(pWorld.clone()).toArray();   // coordinate della scena glTF
@@ -854,7 +864,7 @@ export function download(name, text) {
 function setMode(m) {
   app.mode = m; $('modo').value = m;
   $('panelEditor').hidden = m !== 'editor'; $('panelSession').hidden = m !== 'session';
-  if (m === 'session') { highlight(null); showAxis(null); if (!app.model) { loadReference(); setMsg('Nessun descrittore valido: caricato quello di riferimento.'); } }
+  if (m === 'session') { highlight(null); showAxis(null); showAllParts(); editor.refresh(); if (!app.model) { loadReference(); setMsg('Nessun descrittore valido: caricato quello di riferimento.'); } }
 }
 $('modo').onchange = (e) => { setMode(e.target.value); resize(); };
 const HELP = { grab: 'Trascina l\'impugnatura con il mouse o con il controller (grilletto): il solutore richiude l\'anello a ogni fotogramma.',

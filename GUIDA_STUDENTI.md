@@ -193,7 +193,7 @@ python converter\convert.py progetto.stp data\progetto --up Z
 ### 7.3 Descrivere il meccanismo
 
 1. Con `python serve.py` acceso, aprite `http://localhost:8000/web/?dati=../data/progetto/`.
-2. **Membri:** scrivete un nome, *Aggiungi membro* (spuntate *fisso* per il telaio); clic su una parte nella vista 3D, scegliete il membro, *Assegna al membro*. Tutte le parti devono avere un membro.
+2. **Membri:** scrivete un nome, *Aggiungi membro* (spuntate *fisso* per il telaio); clic su una parte nella vista 3D, scegliete il membro, *Assegna al membro*. Tutte le parti devono avere un membro. Una parte interna, coperta da altre, si seleziona da *Elenco delle parti*; in alternativa si nascondono le parti che la coprono con *Nascondi la parte selezionata* (*Mostra tutte* le ripristina).
 3. **Coppie:** clic su una parte, scegliete un asse nella tabella; l'editor propone i due membri; scegliete tipo e limiti, *Aggiungi coppia*.
 4. **Verifica:** devono passare V1, V2, V4 (1 grado di libertà) e V5.
 5. *Esporta descriptor.json*: il file finisce nei **Download**; spostatelo in `data\progetto\`.

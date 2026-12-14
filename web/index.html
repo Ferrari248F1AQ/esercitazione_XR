@@ -45,6 +45,8 @@
   .nota, .dida { font-size: 12.5px; color: var(--grigio); }
   .mono { font-variant-numeric: tabular-nums; }
   .vuoto { color: var(--grigio); font-size: 13px; padding: 4px 6px; }
+  details { margin: 6px 0 10px; } summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 0; }
+  .scorri { max-height: 240px; overflow: auto; border: 1px solid #E3E3E3; } tr.nasc td:first-child { color: var(--grigio); text-decoration: line-through; }
   #legenda { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: var(--grigio); padding: 8px 22px; border-top: 1px solid #D9D9D9; }
   #legenda #msg { margin-left: auto; color: #000; }
   .pal { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
@@ -80,8 +82,13 @@
     </div>
     <div class="pannello">
       <div class="testata">Parte selezionata</div>
-      <div id="partInfo" class="riga nota">Clic su una parte nella vista 3D.</div>
+      <div id="partInfo" class="riga nota">Clic su una parte nella vista 3D o nell'elenco.</div>
       <div class="riga"><select id="assignTo"></select><button id="assign">Assegna al membro</button></div>
+      <div class="riga"><button id="hidePart">Nascondi la parte selezionata</button><button id="showAll">Mostra tutte</button><span id="hiddenInfo" class="nota"></span></div>
+      <details id="partList"><summary>Elenco delle parti</summary>
+        <div class="scorri"><table><thead><tr><th>Parte</th><th>Membro</th><th>Visibile</th></tr></thead><tbody id="parts"></tbody></table></div>
+        <div class="dida">Clic su una riga per selezionare la parte, anche se è coperta da altre. Una parte nascosta non si disegna e il clic nella vista 3D la attraversa.</div>
+      </details>
       <table><thead><tr><th>Asse</th><th>Diametro</th><th>Lunghezza</th><th>Centro [mm]</th></tr></thead><tbody id="axes"></tbody></table>
       <div class="dida">Assi ricavati dalla B-rep (superfici cilindriche). Clic su un asse per sceglierlo.</div>
     </div>
